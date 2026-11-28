@@ -173,7 +173,7 @@ const user = result.rows[0];
 // マイページ
 app.get('/mypage', requireLogin, async (req, res) => {
 const result = await db.query(
-  'SELECT username, email, profile_image FROM users WHERE id = $1',
+  'SELECT username, email, profile_image, bio FROM users WHERE id = $1',
   [req.session.userId]
 );
 
@@ -324,6 +324,11 @@ const user = result.rows[0];
           <div class="value">${escapeHtml(user.email)}</div>
         </div>
 
+                <div class="info">
+          <div class="label">自己紹介</div>
+          <div class="value" style="white-space: pre-wrap;">${escapeHtml(user.bio || 'まだ自己紹介がありません。')}</div>
+        </div>
+
         <div class="status">
           ● ログイン中
         </div>
@@ -349,7 +354,7 @@ const user = result.rows[0];
 // プロフィール編集画面
 app.get('/profile/edit', requireLogin, async (req, res) => {
 const result = await db.query(
-  'SELECT username, email FROM users WHERE id = $1',
+  'SELECT username, email, bio FROM users WHERE id = $1',
   [req.session.userId]
 );
 
@@ -450,12 +455,22 @@ const user = result.rows[0];
           >
 
           <label>メールアドレス</label>
-          <input
+                    <input
             type="email"
             name="email"
             value="${escapeHtml(user.email)}"
             required
           >
+
+          <label for="bio">自己紹介</label>
+          <textarea
+            id="bio"
+            name="bio"
+            rows="5"
+            maxlength="500"
+            placeholder="趣味や好きなことなどを書いてみましょう。"
+            style="width:100%; padding:13px; margin-bottom:22px; box-sizing:border-box; border:none; border-radius:8px; background:#374151; color:white; font-size:16px; resize:vertical;"
+          >${escapeHtml(user.bio || '')}</textarea>
 
           <button type="submit">変更を保存する</button>
         </form>
@@ -485,23 +500,33 @@ const user = result.rows[0];
 
 
 // プロフィール更新処理
+
+// プロフィール更新処理
 app.post('/profile', requireLogin, async (req, res) => {
   try {
     const { username, email } = req.body;
+
+    const bio = typeof req.body.bio === 'string'
+      ? req.body.bio.trim()
+      : '';
 
     if (!username || !email || username.trim().length === 0) {
       return res.status(400).send('ユーザー名とメールアドレスを入力してください。');
     }
 
+    if (bio.length > 500) {
+      return res.status(400).send('自己紹介は500文字以内で入力してください。');
+    }
+
     const newUsername = username.trim();
     const newEmail = email.trim();
 
-await db.query(
-  `UPDATE users
-   SET username = $1, email = $2
-   WHERE id = $3`,
-  [newUsername, newEmail, req.session.userId]
-);
+    await db.query(
+      `UPDATE users
+       SET username = $1, email = $2, bio = $3
+       WHERE id = $4`,
+      [newUsername, newEmail, bio, req.session.userId]
+    );
 
     // セッション内のユーザー名も更新
     req.session.username = newUsername;
@@ -509,7 +534,7 @@ await db.query(
     res.redirect('/mypage');
 
   } catch (error) {
-if (error.code === '23505') {
+    if (error.code === '23505') {
       return res.status(409).send('このメールアドレスは既に使用されています。');
     }
 
@@ -517,7 +542,6 @@ if (error.code === '23505') {
     res.status(500).send('プロフィールの更新に失敗しました。');
   }
 });
-
 
 
 // プロフィール画像アップロード
