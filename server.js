@@ -6,6 +6,12 @@ const fs = require('fs');
 const bcrypt = require('bcrypt');
 const session = require('express-session');
 const db = require('./database');
+const { createClient } = require('@supabase/supabase-js');
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
 
 const app = express();
 const PORT = 3000;
@@ -19,18 +25,8 @@ if (!fs.existsSync(uploadDir)) {
 }
 
 // 画像の保存設定
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase();
-    cb(null, `user-${req.session.userId}-${Date.now()}${extension}`);
-  }
-});
-
 const upload = multer({
-  storage: storage,
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: 2 * 1024 * 1024
   },
@@ -44,6 +40,8 @@ const upload = multer({
     }
   }
 });
+
+
 
 // publicフォルダを公開
 app.use(express.static(path.join(__dirname, 'public')));
@@ -105,15 +103,17 @@ app.post('/register', async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    db.prepare(`
-      INSERT INTO users (username, email, password)
-      VALUES (?, ?, ?)
-    `).run(username, email, hashedPassword);
+
+await db.query(
+  `INSERT INTO users (username, email, password)
+   VALUES ($1, $2, $3)`,
+  [username, email, hashedPassword]
+);
 
     res.send('<h1>登録成功！</h1><a href="/login">ログインはこちら</a>');
 
   } catch (error) {
-    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+if (error.code === '23505') {
       return res.status(409).send('このメールアドレスは既に登録されています。');
     }
 
@@ -131,9 +131,14 @@ app.post('/login', async (req, res) => {
       return res.status(400).send('入力してください。');
     }
 
-    const user = db.prepare(
-      'SELECT * FROM users WHERE email = ?'
-    ).get(email);
+
+const result = await db.query(
+  'SELECT * FROM users WHERE email = $1',
+  [email]
+);
+
+const user = result.rows[0];
+
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
       return res.status(401).send('メールアドレスまたはパスワードが違います。');
@@ -166,10 +171,13 @@ app.post('/login', async (req, res) => {
 
 
 // マイページ
-app.get('/mypage', requireLogin, (req, res) => {
-const user = db.prepare(
-  'SELECT username, email, profile_image FROM users WHERE id = ?'
-).get(req.session.userId);
+app.get('/mypage', requireLogin, async (req, res) => {
+const result = await db.query(
+  'SELECT username, email, profile_image FROM users WHERE id = $1',
+  [req.session.userId]
+);
+
+const user = result.rows[0];
 
   if (!user) {
     return req.session.destroy(() => {
@@ -339,11 +347,13 @@ const user = db.prepare(
 
 
 // プロフィール編集画面
-app.get('/profile/edit', requireLogin, (req, res) => {
-  const user = db.prepare(
-    'SELECT username, email FROM users WHERE id = ?'
-  ).get(req.session.userId);
+app.get('/profile/edit', requireLogin, async (req, res) => {
+const result = await db.query(
+  'SELECT username, email FROM users WHERE id = $1',
+  [req.session.userId]
+);
 
+const user = result.rows[0];
   if (!user) {
     return res.redirect('/login');
   }
@@ -475,7 +485,7 @@ app.get('/profile/edit', requireLogin, (req, res) => {
 
 
 // プロフィール更新処理
-app.post('/profile', requireLogin, (req, res) => {
+app.post('/profile', requireLogin, async (req, res) => {
   try {
     const { username, email } = req.body;
 
@@ -486,13 +496,12 @@ app.post('/profile', requireLogin, (req, res) => {
     const newUsername = username.trim();
     const newEmail = email.trim();
 
-    const stmt = db.prepare(`
-      UPDATE users
-      SET username = ?, email = ?
-      WHERE id = ?
-    `);
-
-    stmt.run(newUsername, newEmail, req.session.userId);
+await db.query(
+  `UPDATE users
+   SET username = $1, email = $2
+   WHERE id = $3`,
+  [newUsername, newEmail, req.session.userId]
+);
 
     // セッション内のユーザー名も更新
     req.session.username = newUsername;
@@ -500,7 +509,7 @@ app.post('/profile', requireLogin, (req, res) => {
     res.redirect('/mypage');
 
   } catch (error) {
-    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+if (error.code === '23505') {
       return res.status(409).send('このメールアドレスは既に使用されています。');
     }
 
@@ -510,40 +519,44 @@ app.post('/profile', requireLogin, (req, res) => {
 });
 
 
+
 // プロフィール画像アップロード
-app.post('/profile/image', requireLogin, upload.single('profileImage'), (req, res) => {
-  if (!req.file) {
-    return res.status(400).send('画像を選択してください。');
+app.post('/profile/image', requireLogin, upload.single('profileImage'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).send('画像を選択してください。');
+    }
+
+    const extension = path.extname(req.file.originalname).toLowerCase();
+    const fileName = `user-${req.session.userId}-${Date.now()}${extension}`;
+
+    // Supabase Storageに画像をアップロード
+    const { error } = await supabase.storage
+      .from('profile-images')
+      .upload(fileName, req.file.buffer, {
+        contentType: req.file.mimetype,
+        upsert: true
+      });
+
+    if (error) throw error;
+
+    // 公開URLを取得
+    const { data } = supabase.storage
+      .from('profile-images')
+      .getPublicUrl(fileName);
+
+    // データベースを更新
+    await db.query(
+      'UPDATE users SET profile_image = $1 WHERE id = $2',
+      [data.publicUrl, req.session.userId]
+    );
+
+    res.redirect('/mypage');
+
+  } catch (error) {
+    console.error('画像アップロードエラー:', error);
+    res.status(500).send('画像のアップロードに失敗しました。');
   }
-
-  // 以前のプロフィール画像を取得
-  const oldUser = db.prepare(
-    'SELECT profile_image FROM users WHERE id = ?'
-  ).get(req.session.userId);
-
-  // 新しい画像の保存先
-  const imagePath = '/uploads/' + req.file.filename;
-
-  // データベースを更新
-  db.prepare(
-    'UPDATE users SET profile_image = ? WHERE id = ?'
-  ).run(imagePath, req.session.userId);
-
-  // 古い画像を削除
-  if (oldUser && oldUser.profile_image &&
-      oldUser.profile_image.startsWith('/uploads/')) {
-
-    const oldFileName = path.basename(oldUser.profile_image);
-    const oldFilePath = path.join(uploadDir, oldFileName);
-
-    fs.unlink(oldFilePath, (err) => {
-      if (err && err.code !== 'ENOENT') {
-        console.error('古い画像の削除に失敗:', err);
-      }
-    });
-  }
-
-  res.redirect('/mypage');
 });
 
 
