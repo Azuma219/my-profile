@@ -4,40 +4,177 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ログイン</title>
+  <title>ログイン | My Profile</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: "Segoe UI", sans-serif;
+      background: linear-gradient(135deg, #0f172a, #1e3a8a, #2563eb);
+      padding: 20px;
+    }
+
+    .login-container {
+      width: 100%;
+      max-width: 420px;
+      background: white;
+      padding: 45px 35px;
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+
+    .icon {
+      width: 65px;
+      height: 65px;
+      margin: 0 auto 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #eff6ff;
+      color: #2563eb;
+      border-radius: 18px;
+      font-size: 30px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #1e293b;
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #64748b;
+      font-size: 14px;
+      margin-bottom: 35px;
+    }
+
+    .form-group {
+      margin-bottom: 22px;
+    }
+
+    label {
+      display: block;
+      color: #334155;
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 9px;
+    }
+
+    input {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      transition: 0.2s;
+    }
+
+    input:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 10px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+    }
+
+    .register-link {
+      text-align: center;
+      margin-top: 28px;
+      font-size: 14px;
+      color: #64748b;
+    }
+
+    .register-link a {
+      color: #2563eb;
+      font-weight: bold;
+      text-decoration: none;
+    }
+
+    .register-link a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 480px) {
+      .login-container {
+        padding: 35px 25px;
+      }
+    }
+  </style>
 </head>
+
 <body>
-  <h1>ログイン</h1>
 
-  <form action="/login" method="POST">
-    <div>
-      <label for="email">メールアドレス</label>
-      <input
-        type="email"
-        id="email"
-        name="email"
-        required
-      >
-    </div>
+  <div class="login-container">
 
-    <div>
-      <label for="password">パスワード</label>
-      <input
-        type="password"
-        id="password"
-        name="password"
-        required
-      >
-    </div>
+    <div class="icon">👤</div>
 
-    <button type="submit">ログイン</button>
-  </form>
+    <h1>Welcome Back</h1>
+    <p class="subtitle">アカウントにログインしてください</p>
 
-  <p>
-    アカウントを持っていない方は
-    <a href="/">新規登録</a>
-  </p>
+    <form action="/login" method="POST">
+
+      <div class="form-group">
+        <label for="email">メールアドレス</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          placeholder="example@email.com"
+          autocomplete="email"
+          required
+        >
+      </div>
+
+      <div class="form-group">
+        <label for="password">パスワード</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          placeholder="パスワードを入力"
+          autocomplete="current-password"
+          required
+        >
+      </div>
+
+      <button type="submit">ログイン</button>
+
+    </form>
+
+    <p class="register-link">
+      アカウントをお持ちでない方は
+      <a href="/">新規登録</a>
+    </p>
+
+  </div>
+
 </body>
 </html>
-
-
