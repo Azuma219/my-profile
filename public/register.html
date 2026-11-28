@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>新規ユーザー登録</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #f1f5f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .container {
+      background: white;
+      padding: 35px;
+      border-radius: 12px;
+      width: 320px;
+      box-shadow: 0 4px 15px #0001;
+    }
+    h1 { text-align: center; }
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #2563eb;
+      color: white;
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>新規登録</h1>
+    <form action="/register" method="POST">
+      <input type="text" name="username"
+        placeholder="ユーザー名" required>
+
+      <input type="email" name="email"
+        placeholder="メールアドレス" required>
+
+      <input type="password" name="password"
+        placeholder="パスワード" minlength="8" required>
+
+      <button type="submit">アカウントを作成</button>
+    </form>
+  </div>
+</body>
+</html>
